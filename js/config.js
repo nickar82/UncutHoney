@@ -9,7 +9,7 @@
 // or move the calls to a small server later.
 
 window.UNCUTHONEY_CONFIG = {
-  TPDB_KEY: "",
+  TPDB_KEY: "uImXQMHjrid75McHRjU6HdJmEwMpeNl0nI3zGyhJ92b732d3",
   API: "https://api.theporndb.net",
   SITE_HOST: "uncuthoney.com",                               // shown on the Wrapped image
   AGE_DAYS: 30,                                              // ask the 18+ question again after this many days

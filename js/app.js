@@ -137,7 +137,7 @@ if (!db.prefs) db.prefs = { theme: "honey", oled: false, compact: false };
 const saveDb = () => store.set(DBKEY, db);
 const kindOf = m => m.k || (String(m.type || "").toLowerCase() === "movie" ? "m" : "s");
 const hrefOf = m => `#${kindOf(m) === "m" ? "movie" : "scene"}/${m.id}`;
-const pfList = m => (m.performers || []).map(p => ({ id: p.parent?.id || p.id, n: p.parent?.name || p.name, img: faceImg(p) })).filter(p => p.n);
+const pfList = m => (m.performers || []).map(p => ({ id: p.parent?.id || p.id, _id: p.parent ? p.parent._id : p._id, n: p.parent?.name || p.name, img: faceImg(p) })).filter(p => p.n);
 const MOV = new Map(); // id -> saved info for things seen on screen, so buttons can save them
 const remember = m => {
   if (!m || !m.id) return;
@@ -212,25 +212,41 @@ document.addEventListener("click", e => {
 }, true);
 
 /* ---------- tags ---------- */
-// shown at once; ids are filled in when ThePornDB's tag list arrives
-const TAG_LIST = ["Amateur", "Anal", "Asian", "Big Tits", "Blonde", "Blowjob", "Brunette", "Couples", "Creampie", "Cumshot", "Ebony", "Fetish", "Gangbang", "Hardcore", "Interracial", "Latina", "Lesbian", "Lingerie", "MILF", "Massage", "Masturbation", "Natural Tits", "Outdoors", "POV", "Petite", "Redhead", "Romantic", "Solo", "Squirting", "Stockings", "Teen (18+)", "Threesome", "Toys", "Vintage"];
+// a hand-picked list for chips; ThePornDB has 2,600+ tags, so the tag box searches them live
+const TAG_LIST = ["Amateur", "Anal", "Asian", "Blonde", "Blowjob", "Brunette", "Couples", "Creampie", "Cumshot", "Ebony", "Fetish", "Gangbang", "Hardcore", "Interracial", "Kissing", "Latina", "Lesbian", "Lingerie", "MILF", "Massage", "Masturbation", "Outdoors", "POV", "Petite", "Redhead", "Romantic", "Solo", "Squirting", "Stockings", "Threesome", "Toys", "Vintage"];
 let TAGS = TAG_LIST.map(name => ({ id: null, name }));
-const tagByName = n => { n = String(n || "").trim().toLowerCase(); return n ? TAGS.find(t => t.name.toLowerCase() === n) : null; };
-// ThePornDB filters tags as tags[<id>]=<name>; unknown names fall back to text search
-function tagParams(names, p) {
+const TAGID = store.get("uncuthoney.tagids.v1", {}); // name (lower case) -> id, saved so each tag is looked up once
+async function tagId(name) {
+  const k = String(name || "").trim().toLowerCase(); if (!k) return null;
+  if (k in TAGID) return TAGID[k];
+  try {
+    const t = list(await tp("/tags", { q: name })).find(x => String(x.name || "").trim().toLowerCase() === k);
+    TAGID[k] = t ? t.id : null; store.set("uncuthoney.tagids.v1", TAGID);
+    return TAGID[k];
+  } catch { return null; }
+}
+// ThePornDB filters tags as tags[<id>]=<name>; names it doesn't know fall back to text search
+async function tagParams(names, p) {
   const obj = {}, miss = [];
-  names.forEach(n => { const t = tagByName(n); if (t && t.id != null) obj[t.id] = t.name; else if (n) miss.push(n); });
+  for (const n of names) { const id = await tagId(n); if (id != null) obj[id] = n; else if (n) miss.push(n); }
   if (Object.keys(obj).length) p.tags = obj;
   if (miss.length) p.q = [p.q, ...miss].filter(Boolean).join(" ");
   return p;
 }
-function showTagChips() {
-  const f = $("#tagFilter").value.trim().toLowerCase();
-  const tags = f ? TAGS.filter(t => t.name.toLowerCase().includes(f)).slice(0, 120) : TAGS.slice(0, 60);
-  $("#genreChips").innerHTML = tags.map(t => `<button class="chip" data-tag="${esc(t.name)}">${esc(t.name)}</button>`).join("") || `<p class="mut">No tag found.</p>`;
-  $("#tagList").innerHTML = TAGS.slice(0, 1500).map(t => `<option value="${esc(t.name)}">`).join("");
+let tagTok = 0;
+async function showTagChips() {
+  const f = $("#tagFilter").value.trim(), tok = ++tagTok;
+  let tags = TAGS;
+  if (f.length >= 2) {
+    try { tags = list(await tp("/tags", { q: f })).map(t => ({ id: t.id, name: String(t.name).trim() })); } catch { tags = TAGS.filter(t => t.name.toLowerCase().includes(f.toLowerCase())); }
+    if (tok !== tagTok) return;
+    tags.forEach(t => { TAGID[t.name.toLowerCase()] = t.id; });
+  }
+  $("#genreChips").innerHTML = tags.slice(0, 80).map(t => `<button class="chip" data-tag="${esc(t.name)}">${esc(t.name)}</button>`).join("") || `<p class="mut">No tag found.</p>`;
+  $("#tagList").innerHTML = tags.slice(0, 80).map(t => `<option value="${esc(t.name)}">`).join("");
 }
-$("#tagFilter").oninput = showTagChips;
+let tfT; $("#tagFilter").oninput = () => { clearTimeout(tfT); tfT = setTimeout(showTagChips, 350); };
+let ftT; $("#fTag").oninput = () => { clearTimeout(ftT); const v = $("#fTag").value.trim(); if (v.length >= 2) ftT = setTimeout(async () => { try { const t = list(await tp("/tags", { q: v })); $("#tagList").innerHTML = t.slice(0, 40).map(x => `<option value="${esc(String(x.name).trim())}">`).join(""); } catch {} }, 300); };
 $("#genreChips").onclick = e => { const b = e.target.closest("[data-tag]"); if (b) { $("#fTag").value = b.dataset.tag; $("#q").value = ""; browse(true); $("#browse").scrollIntoView(); } };
 
 /* ---------- hero ---------- */
@@ -239,8 +255,9 @@ async function loadHero() {
   const rail = $("#heroRail");
   try {
     // ThePornDB has no "trending" list: new releases from the last 3 weeks, best rated first
-    const d = await tp("/scenes", { orderBy: "recently_released", date: daysAgo(21), date_operation: ">=", per_page: 40 });
-    heroScenes = list(d);
+    const d = await tp("/scenes", { orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 60 });
+    const recent = list(d).filter(m => (m.date || "") >= daysAgo(21));
+    heroScenes = recent.length >= 8 ? recent : list(d);
     const pick = heroScenes.filter(m => sceneImg(m, "large")).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 8);
     pick.forEach(remember);
     rail.innerHTML = pick.map((m, i) => { const pf = pfList(m); return `<a class="slide" href="#scene/${esc(m.id)}"><img src="${esc(sceneImg(m, "large"))}" alt="" ${i ? 'loading="lazy"' : ""}><div class="in solo"><div><div class="rank">#${i + 1} trending now</div><h1>${esc(m.title)}</h1><div class="facts">${[m.date ? shortDate(m.date) : "", dur(m.duration), m.site?.name].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</div>${pf.length ? `<div class="hpf">${pf.slice(0, 4).map(p => `<span>${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ""}${esc(p.n)}</span>`).join("")}</div>` : ""}</div></div></a>`; }).join("") || `<div class="slide"><div class="in solo"><div><h1>UncutHoney</h1><p>No new scenes found.</p></div></div></div>`;
@@ -274,11 +291,12 @@ async function spin() {
       if (src === "perf" || src === "studio") {
         const fol = Object.entries(db.people).filter(([c]) => c.startsWith(src === "perf" ? "p:" : "s:"));
         if (!fol.length) throw { msg: src === "perf" ? "Follow some performers first (Follow button on their page)." : "Follow some studios first (Follow button on their page)." };
-        const [code] = fol[rnd(fol.length)], path = (src === "perf" ? "/performers/" : "/sites/") + code.slice(2) + "/scenes";
-        d = await tp(path, { page: 1, per_page: 24 });
-        if (lastPage(d) > 1) d = await tp(path, { page: 1 + rnd(Math.min(lastPage(d), 10)), per_page: 24 });
+        const [code, x] = fol[rnd(fol.length)], q = src === "perf" ? (x.nid ? { performer_id: x.nid } : null) : { site_id: code.slice(2) };
+        const path = q ? "/scenes" : `/performers/${code.slice(2)}/scenes`, base2 = Object.assign({ per_page: 24, date: todayStr(), date_operation: "<=" }, q || {});
+        d = await tp(path, Object.assign({ page: 1 }, base2));
+        if (lastPage(d) > 1) d = await tp(path, Object.assign({ page: 1 + rnd(Math.min(lastPage(d), 10)) }, base2));
       } else {
-        const p = { orderBy: "recently_released", per_page: 30, page: 1 + rnd(src === "short" ? 10 : 60) };
+        const p = { orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 30, page: 1 + rnd(src === "short" ? 10 : 60) };
         d = await tp("/scenes", p);
         if (!list(d).length && p.page > 1) { p.page = 1; d = await tp("/scenes", p); }
       }
@@ -310,8 +328,8 @@ async function loadMood() {
   $("#moods").innerHTML = MOODS.map((m, i) => `<button class="chip" data-mood="${i}" aria-pressed="${i === mood}">${m.n}</button>`).join("");
   const row = $("#moodRow"), M = MOODS[mood]; row.innerHTML = skeletons(6);
   try {
-    const p = Object.assign({ orderBy: "recently_released", per_page: 30, page: 1 + rnd(3) }, M.p || {});
-    if (M.t) tagParams(M.t, p);
+    const p = Object.assign({ orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 30, page: 1 + rnd(3) }, M.p || {});
+    if (M.t) await tagParams(M.t, p);
     const d = await tp(M.movies ? "/movies" : "/scenes", p);
     row.innerHTML = list(d).sort(() => Math.random() - .5).slice(0, 12).map(m => card(m)).join("") || `<div class="empty">Nothing here right now.</div>`;
   } catch (e) { row.innerHTML = errBox(e); }
@@ -346,7 +364,7 @@ async function browse(reset) {
   try {
     const p = { page: bPage, per_page: 30, orderBy: f.s || (f.q ? "most_relevant" : "recently_released"), site: f.studio };
     if (f.q) p.q = f.q;
-    if (f.tag) tagParams([f.tag], p);
+    if (f.tag) await tagParams([f.tag], p);
     let lo = "", hi = "";
     if (f.y) p.year = f.y;
     else if (f.d) {
@@ -354,7 +372,8 @@ async function browse(reset) {
       // one date limit per request: the other end is cut on screen
       if (p.orderBy === "former_released") { p.date = lo; p.date_operation = ">="; } else { p.date = hi; p.date_operation = "<="; }
     }
-    applyAdv(p);
+    if (!p.year && !p.date && p.orderBy === "recently_released") { p.date = todayStr(); p.date_operation = "<="; } // skip future-dated entries
+    await applyAdv(p);
     const d = await tp("/" + f.type, p);
     let items = list(d);
     const inRange = items.filter(m => !lo || ((m.date || "") >= lo && (m.date || "") <= hi + "z"));
@@ -421,7 +440,7 @@ async function showPeople(reset) {
   note.textContent = "";
   if (reset) grid.innerHTML = skeletons(12);
   try {
-    const d = ptab === "performers" ? await tp("/performers", { letter, orderBy: "ASC_NAME", page: pPage, per_page: 36 }) : await tp("/sites", { letter, page: pPage, per_page: 36 });
+    const d = ptab === "performers" ? await tp("/performers", { letter, orderBy: "asc_name", page: pPage, per_page: 36 }) : await tp("/sites", { letter, page: pPage, per_page: 36 });
     const html = list(d).map(ptab === "performers" ? pcard : scard).join("");
     if (reset) grid.innerHTML = html || `<div class="empty">Nobody here.</div>`; else grid.insertAdjacentHTML("beforeend", html);
     more.hidden = pPage >= lastPage(d);
@@ -686,7 +705,7 @@ async function loadRecs(m, simPr) {
   const seeds = tagsArr.length > 3 ? [tagsArr[Math.floor(tagsArr.length / 3)], tagsArr[Math.floor(tagsArr.length * 2 / 3)], tagsArr[tagsArr.length - 1]] : tagsArr;
   const qs = seeds.map(t => tp(path, { tags: { [t.id]: t.name }, orderBy: "recently_released", per_page: 30 }));
   if (tagsArr.length >= 2) qs.push(tp(path, { tags: Object.fromEntries(tagsArr.slice(0, 3).map(t => [t.id, t.name])), tag_and: true, per_page: 30 }));
-  pfList(m).slice(0, 2).forEach(p => qs.push(tp(`/performers/${p.id}/scenes`, { page: 1, per_page: 20 })));
+  pfList(m).slice(0, 2).forEach(p => qs.push(p._id ? tp(path, { performer_id: p._id, orderBy: "recently_released", per_page: 20 }) : tp(`/performers/${p.id}/scenes`, { page: 1, per_page: 20 })));
   try {
     const pools = await Promise.all([simPr, ...qs.map(soft)]);
     if (curPage !== m || !$("#recsRow")) return;
@@ -720,18 +739,22 @@ async function share(title, url) {
 }
 
 /* ---------- performer page ---------- */
-const FACT_LABEL = { birthday: "Born", birthplace: "Birthplace", nationality: "Nationality", ethnicity: "Ethnicity", height: "Height", weight: "Weight", measurements: "Measurements", cupsize: "Cup size", haircolor: "Hair", eye_colour: "Eyes", tattoos: "Tattoos", piercings: "Piercings", astrology: "Star sign" };
+const FACT_LABEL = { birthday: "Born", birthplace: "Birthplace", nationality: "Nationality", ethnicity: "Ethnicity", career: "Career", height: "Height", weight: "Weight", measurements: "Measurements", hair_colour: "Hair", eye_colour: "Eyes", tattoos: "Tattoos", piercings: "Piercings", astrology: "Star sign" };
 async function showPerformer(id) {
   const pg = $("#moviePage");
   pg.innerHTML = `<section class="sec pfhead"><div class="skel tallskel"></div><div><h1>Loading…</h1></div></section>`;
   window.scrollTo(0, 0);
-  const mov = soft(tp(`/performers/${id}/movies`, { page: 1, per_page: 20 })), sim = soft(tp(`/performers/${id}/similar`));
+  let mov, sim = soft(tp(`/performers/${id}/similar`));
   let p;
   try { p = (await tp(`/performers/${id}`)).data; if (!p) throw { status: 404 }; }
   catch (e) { pg.innerHTML = `<div class="sec">${errBox(e)}<p><a class="btn" href="#">Back to UncutHoney</a></p></div>`; return; }
   p._code = "p:" + p.id; curPage = p;
+  mov = soft(p._id ? tp("/movies", { performer_id: p._id, orderBy: "recently_released", per_page: 20 }) : tp(`/performers/${p.id}/movies`, { page: 1, per_page: 20 }));
+  sim = soft(tp(`/performers/${p.id}/similar`));
   document.title = `${p.name} · UncutHoney`;
-  const x = p.extras || {}, age = ageFrom(x.birthday), bio = stripHtml(p.bio);
+  const x = Object.assign({}, p.extras || {}), age = ageFrom(x.birthday), bio = stripHtml(p.bio);
+  if (!x.hair_colour && x.haircolor) x.hair_colour = x.haircolor;
+  if (x.career_start_year) x.career = `${x.career_start_year} – ${x.career_end_year || "now"}`;
   const facts = Object.entries(FACT_LABEL).map(([k, l]) => { let v = x[k]; if (!v) return ""; if (k === "birthday") v = longDate(v) + (age ? ` (${age})` : ""); return `<div class="dl"><dt>${l}</dt><dd>${esc(v)}</dd></div>`; }).join("");
   const pics = [...new Set([pfImg(p), ...(p.posters || []).map(m => m.url)].filter(Boolean))];
   pg.innerHTML = `
@@ -759,16 +782,16 @@ async function showPerformer(id) {
   $$("[data-pp]").forEach(b => b.onclick = () => openLightbox(pics, +b.dataset.pp));
   renderProg(p);
   fillAds();
-  pagedGrid(`/performers/${p.id}/scenes`, "#pfGrid", "#pfMore", "#pfCount", () => curPage === p);
+  pagedGrid(p._id ? "/scenes" : `/performers/${p.id}/scenes`, "#pfGrid", "#pfMore", "#pfCount", () => curPage === p, null, p._id ? { performer_id: p._id, orderBy: "recently_released" } : {});
   mov.then(d => { const a = list(d); if (curPage !== p || !a.length) return; $("#pfMovRow").innerHTML = a.map(m => card(Object.assign({ k: "m" }, m))).join(""); $("#pfMovies").hidden = false; });
   sim.then(d => { const a = list(d); if (curPage !== p || !a.length) return; $("#pfSimRow").innerHTML = a.slice(0, 16).map(pcard).join(""); $("#pfSim").hidden = false; });
 }
 // a grid that loads page after page from a list endpoint
-function pagedGrid(path, gridSel, moreSel, countSel, alive, kind) {
+function pagedGrid(path, gridSel, moreSel, countSel, alive, kind, extra) {
   let page = 1;
   const load = async () => {
     try {
-      const d = await tp(path, { page, per_page: 24 });
+      const d = await tp(path, Object.assign({ page, per_page: 24 }, extra || {}));
       if (!alive() || !$(gridSel)) return;
       const html = list(d).map(m => card(kind ? Object.assign({ k: kind }, m) : m)).join("");
       if (page === 1) $(gridSel).innerHTML = html || `<div class="empty">Nothing listed yet.</div>`; else $(gridSel).insertAdjacentHTML("beforeend", html);
@@ -799,7 +822,7 @@ document.addEventListener("click", e => {
   if (!isPro()) return openPro("Following performers and studios is part of UncutHoney Pro.");
   const code = b.dataset.follow, x = curPage;
   if (db.people[code]) { delete db.people[code]; toast("Unfollowed"); }
-  else if (x && x._code === code) { db.people[code] = { name: x.name, img: code.startsWith("p:") ? faceImg(x) || pfImg(x) : x.logo || x.favicon, at: Date.now() }; toast(`Following ${x.name}`); }
+  else if (x && x._code === code) { db.people[code] = { name: x.name, img: code.startsWith("p:") ? faceImg(x) || pfImg(x) : x.logo || x.favicon, nid: code.startsWith("p:") ? x._id : x.id, at: Date.now() }; toast(`Following ${x.name}`); }
   saveDb();
   const w = $("#followWrap"); if (w && x) w.innerHTML = followBtn(x);
   if (!$("#home").hidden) renderList();
@@ -812,8 +835,9 @@ function peopleHTML() {
 }
 function fillPeopleNext() {
   for (const code of Object.keys(db.people)) {
-    const path = (code.startsWith("p:") ? "/performers/" : "/sites/") + code.slice(2) + "/scenes";
-    enqueue(() => tp(path, { page: 1, per_page: 24 })).then(d => {
+    const p = db.people[code], perf = code.startsWith("p:");
+    const req = perf && !p.nid ? () => tp(`/performers/${code.slice(2)}/scenes`, { page: 1, per_page: 24 }) : () => tp("/scenes", { [perf ? "performer_id" : "site_id"]: perf ? p.nid : code.slice(2), orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 5 });
+    enqueue(req).then(d => {
       const g = list(d).sort((a, b) => (b.date || "").localeCompare(a.date || ""))[0], el = $(`[data-pn="${CSS.escape(code)}"]`);
       if (el && g) el.textContent = `Latest: ${g.title}${g.date ? ` (${shortDate(g.date)})` : ""}`;
     }).catch(() => {});
@@ -825,11 +849,11 @@ async function showStudio(id) {
   const pg = $("#moviePage");
   pg.innerHTML = `<section class="sec"><h1>Loading…</h1></section>`;
   window.scrollTo(0, 0);
-  const mov = soft(tp(`/sites/${id}/movies`, { page: 1, per_page: 20 }));
   let s;
   try { s = (await tp(`/sites/${id}`)).data; if (!s) throw { status: 404 }; }
   catch (e) { pg.innerHTML = `<div class="sec">${errBox(e)}<p><a class="btn" href="#">Back to UncutHoney</a></p></div>`; return; }
   s._code = "s:" + s.id; curPage = s;
+  const mov = soft(tp("/movies", { site_id: s.id, orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 20 }));
   document.title = `${s.name} · UncutHoney`;
   const logo = s.logo || s.poster || s.favicon, desc = stripHtml(s.description);
   const rel = [s.network && s.network.id !== s.id ? ["Network", s.network] : null, s.parent && s.parent.id !== s.id && s.parent.id !== s.network?.id ? ["Part of", s.parent] : null].filter(Boolean);
@@ -852,7 +876,7 @@ async function showStudio(id) {
   <div class="pad"></div>`;
   $("#shareBtn").onclick = () => share(s.name, location.href);
   renderProg(s); fillAds();
-  pagedGrid(`/sites/${s.id}/scenes`, "#stGrid", "#stMore", "#stCount", () => curPage === s);
+  pagedGrid("/scenes", "#stGrid", "#stMore", "#stCount", () => curPage === s, null, { site_id: s.id, orderBy: "recently_released", date: todayStr(), date_operation: "<=" });
   mov.then(d => { const a = list(d); if (curPage !== s || !a.length) return; $("#stMovRow").innerHTML = a.map(m => card(Object.assign({ k: "m" }, m))).join(""); $("#stMovies").hidden = false; });
 }
 
@@ -995,14 +1019,14 @@ function applyPrefs() {
 
 /* ---------- advanced filters ---------- */
 const adv = { inc: [], exc: [], gender: "", only: false, len: "", hideSeen: false, hideDown: false };
-const GENDERS = [["", "Any performers"], ["FEMALE", "With women"], ["MALE", "With men"], ["TRANSGENDER_FEMALE", "With trans women"], ["TRANSGENDER_MALE", "With trans men"], ["NON_BINARY", "With non-binary performers"]];
+const GENDERS = [["", "Any performers"], ["Female", "With women"], ["Male", "With men"], ["Transgender Female", "With trans women"], ["Transgender Male", "With trans men"], ["Non Binary", "With non-binary performers"], ["Intersex", "With intersex performers"]];
 const LENGTHS = [["", "Any length"], ["0-20", "Under 20 minutes"], ["20-40", "20 to 40 minutes"], ["40-60", "40 to 60 minutes"], ["60-9999", "Over an hour"]];
 const advCount = () => adv.inc.length + adv.exc.length + ["gender", "len", "hideSeen", "hideDown"].filter(k => adv[k]).length;
 function renderAdv() {
   const n = advCount();
   $("#moreFilters").innerHTML = `More filters${n && isPro() ? ` <b>${n}</b>` : ""}${isPro() ? "" : ` <span class="protag">${ICON.lock}PRO</span>`}`;
   const pnl = $("#advPanel"); if (pnl.hidden) return;
-  const chips = (arr, key) => TAGS.slice(0, 40).map(t => `<button type="button" class="chip sm" data-adv="${key}" data-g="${esc(t.name)}" aria-pressed="${arr.includes(t.name)}">${esc(t.name)}</button>`).join("");
+  const chips = (arr, key) => TAG_LIST.map(t => `<button type="button" class="chip sm" data-adv="${key}" data-g="${esc(t.name)}" aria-pressed="${arr.includes(t.name)}">${esc(t.name)}</button>`).join("");
   const sel = (id, l, v) => `<select id="${id}">${l.map(([k, x]) => `<option value="${k}" ${v === k ? "selected" : ""}>${x}</option>`).join("")}</select>`;
   pnl.innerHTML = `<div class="advgrid">
     <div><h3>Must have all of these tags</h3><div class="chips">${chips(adv.inc, "inc")}</div></div>
@@ -1037,10 +1061,10 @@ $("#advPanel").onchange = e => {
   if (t.id === "aSeen") adv.hideSeen = t.checked; if (t.id === "aDown") adv.hideDown = t.checked;
   renderAdv(); browse(true);
 };
-function applyAdv(p) {
+async function applyAdv(p) {
   if (!isPro()) return;
-  if (adv.inc.length) { const names = [...new Set([...(p.tags ? Object.values(p.tags) : []), ...adv.inc])]; delete p.tags; tagParams(names, p); p.tag_and = true; }
-  if (adv.gender) { p.performer_genders = [adv.gender]; if (adv.only) p.performer_gender_only = true; }
+  if (adv.inc.length) { const names = [...new Set([...(p.tags ? Object.values(p.tags) : []), ...adv.inc])]; delete p.tags; await tagParams(names, p); p.tag_and = true; }
+  if (adv.gender) { p.performer_genders = { [adv.gender]: adv.gender }; if (adv.only) p.performer_gender_only = true; }
 }
 function advClient(items) {
   if (!isPro()) return items;
@@ -1374,9 +1398,7 @@ async function start() {
   showTagChips(); renderAdv();
   loadHero(); spin(); loadMood(); browse(true); showPeople(true);
   if (!started) { started = true; route(); }
-  // ThePornDB's tag list rarely changes: the built-in list shows at once, the real one (with ids) replaces it
-  tp("/tags", { orderBy: "most_relevant" }).then(d => { const t = list(d).filter(x => x.name && x.id != null).map(x => ({ id: x.id, name: x.name })); if (t.length) { TAGS = t; showTagChips(); renderAdv(); } })
-    .catch(e => { if (e.status === 401 || e.status === 403) openSettings(true); });
+  tp("/sites", { per_page: 1 }).catch(e => { if (e.status === 401 || e.status === 403) openSettings(true); });
 }
 counts();
 start();
