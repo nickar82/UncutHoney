@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UncutHoney</title>
+<!-- adults only: keep search engines out, and label the site for parental filters -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="googlebot" content="noindex, nofollow">
+<meta name="rating" content="adult">
+<meta name="RATING" content="RTA-5042-1996-1400-1577-RTA">
+<meta name="description" content="UncutHoney: an adults-only wiki of scenes, movies, performers and studios. 18+ only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://api.theporndb.net">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="keyhex" viewBox="0 0 480 540"><polygon points="240,0 473.8,135 473.8,405 240,540 6.2,405 6.2,135" fill="#FDC20F"/><circle cx="240" cy="206" r="70" fill="#0a0a0a"/><polygon points="212,240 268,240 311,402 169,402" fill="#0a0a0a"/></symbol>
+</defs></svg>
+
+<!-- 18+ entry screen: shown before anything else -->
+<div class="agegate" id="ageGate" role="dialog" aria-modal="true" aria-labelledby="ageTitle">
+  <div class="agebox">
+    <svg class="mark big" aria-hidden="true"><use href="#keyhex"/></svg>
+    <div class="word big">UNCUT<b>HONEY</b></div>
+    <h1 id="ageTitle">Adults only</h1>
+    <p>This website lists sexually explicit material. You must be <b>18 or older</b> (or the age of majority where you live) to enter.</p>
+    <p class="mut">By entering you confirm you are an adult, that viewing adult material is legal where you are, and that you won't let minors see it.</p>
+    <div class="ageacts"><button class="btn" id="ageYes">I'm 18 or older · Enter</button><button class="btn ghost" id="ageNo">Leave</button></div>
+    <p class="small">UncutHoney hosts no videos. Parents: you can block adult sites with tools like <a href="https://www.rtalabel.org/index.php?content=parents" target="_blank" rel="noopener">RTA</a>-label filters.</p>
+  </div>
+  <noscript><p class="mut">UncutHoney needs JavaScript.</p></noscript>
+</div>
+
+<header class="nav">
+  <a class="logo" href="#" aria-label="UncutHoney home"><svg class="mark" aria-hidden="true"><use href="#keyhex"/></svg><span class="word">UNCUT<b>HONEY</b></span></a>
+  <nav class="links" aria-label="Main">
+    <a href="#" data-go="trending">Trending</a>
+    <a href="#" data-go="discover">Discover</a>
+    <a href="#" data-go="browse">All scenes</a>
+    <a href="#" data-go="people">Performers</a>
+    <a href="#" data-go="mylist">My lists <b id="toCount">0</b></a>
+  </nav>
+  <form class="search" id="searchForm" role="search">
+    <input id="q" type="search" placeholder="Search scenes, performers, studios" aria-label="Search" autocomplete="off">
+  </form>
+  <button class="btn pro-btn" id="navPro" data-open-pro>Pro</button>
+  <button class="icon" id="safeBtn" aria-pressed="false" aria-label="Safe mode: blur pictures" title="Safe mode: blur pictures until you point at them">◐</button>
+  <button class="icon" id="openSettings" aria-label="Settings" title="Settings">⚙</button>
+</header>
+
+<main id="home">
+  <section class="hero" id="trending">
+    <div class="rail" id="heroRail" tabindex="0" aria-label="Trending now"></div>
+    <div class="railbtns"><button id="heroPrev" aria-label="Previous">‹</button><button id="heroNext" aria-label="Next">›</button></div>
+  </section>
+
+  <section class="band" id="discover">
+    <div class="wrap disc">
+      <div>
+        <h2>Discover</h2>
+        <p class="mut">Can't choose? Spin, or pick a mood.</p>
+        <div class="spin" id="spin"><div class="spin-empty">Loading a pick…</div></div>
+      </div>
+      <div>
+        <div class="chips" id="moods" role="group" aria-label="Moods"></div>
+        <div class="row" id="moodRow"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="adband" data-ad="home"></div>
+
+  <section class="band dark2" id="genres">
+    <div class="wrap"><h2>Browse by tag</h2>
+      <div class="tagsearch"><input id="tagFilter" type="search" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off"></div>
+      <div class="chips" id="genreChips"></div></div>
+  </section>
+
+  <section class="band" id="browse">
+    <div class="wrap">
+      <h2 id="browseTitle">All scenes</h2>
+      <div id="searchPeople"></div>
+      <div class="filters">
+        <label>Show<select id="fType"><option value="scenes">Scenes</option><option value="movies">Movies</option></select></label>
+        <label>Tag<input id="fTag" list="tagList" placeholder="Any tag" autocomplete="off"><datalist id="tagList"></datalist></label>
+        <label>Studio<input id="fStudio" placeholder="Any studio" autocomplete="off"></label>
+        <label>Decade<select id="fDecade"><option value="">All</option></select></label>
+        <label id="yearWrap" hidden>Year<select id="fYear"></select></label>
+        <label>Order by<select id="fSort">
+          <option value="">Newest</option>
+          <option value="former_released">Oldest</option>
+          <option value="recently_created">Just added</option>
+          <option value="duration_desc">Longest</option>
+          <option value="duration_asc">Shortest</option>
+          <option value="most_relevant">Best match (search)</option>
+        </select></label>
+      </div>
+      <div class="advbar"><button class="chip" id="moreFilters" aria-pressed="false">More filters</button></div>
+      <div id="advPanel" class="advpanel" hidden></div>
+      <div class="count" id="count"></div>
+      <div class="grid" id="grid"></div>
+      <div class="more"><button class="btn" id="loadMore" hidden>Load more</button></div>
+    </div>
+  </section>
+
+  <section class="band dark2" id="people">
+    <div class="wrap">
+      <h2>Performers &amp; studios</h2>
+      <div class="chips" id="peopleTabs" role="tablist"><button class="chip" data-ptab="performers" aria-pressed="true">Performers</button><button class="chip" data-ptab="sites" aria-pressed="false">Studios</button></div>
+      <div class="letters" id="letters"></div>
+      <p class="mut" id="peopleNote"></p>
+      <div class="grid tall" id="peopleGrid"></div>
+      <div class="more"><button class="btn" id="peopleMore" hidden>Load more</button></div>
+    </div>
+  </section>
+
+  <section class="band" id="mylist">
+    <div class="wrap">
+      <div class="listhead">
+        <h2>My lists</h2>
+        <div class="tools">
+          <button class="btn ghost" id="csvBtn">Export to Excel</button>
+          <label class="btn ghost" id="csvLbl" for="csvFile">Import CSV</label><input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+          <button class="btn ghost" id="exportBtn" title="Save a backup file of all your lists">Backup</button>
+          <label class="btn ghost" for="importFile" title="Load an UncutHoney backup file">Restore</label><input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div class="chips" id="tabs" role="tablist" aria-label="Lists"></div>
+      <div id="listTools"></div>
+      <div id="statsBox" hidden></div>
+      <div class="grid" id="listGrid"></div>
+    </div>
+  </section>
+</main>
+
+<main id="moviePage" hidden></main>
+
+<div class="wrap adwrap"><div class="adband" data-ad="footer"></div></div>
+
+<footer class="foot">
+  <div class="wrap">
+    <div><a class="logo" href="#"><svg class="mark" aria-hidden="true"><use href="#keyhex"/></svg><span class="word">UNCUT<b>HONEY</b></span></a>
+    <p>Project by NK82</p></div>
+    <p class="credit">Adults only (18+). UncutHoney hosts no videos: scene, movie, performer and studio information and pictures come from <a href="https://theporndb.net" target="_blank" rel="noopener">ThePornDB</a>, and all content belongs to its studios. Watch links go to the official studio sites.</p>
+  </div>
+</footer>
+
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+  <form class="mbox setbox" id="settingsForm">
+    <button type="button" class="x" data-close aria-label="Close">✕</button>
+    <h2 id="setTitle">Settings</h2>
+    <p class="mut" id="setIntro">UncutHoney needs a free ThePornDB API token to load scenes.</p>
+    <label>ThePornDB API token
+      <input id="sKey" type="password" autocomplete="off" required placeholder="Paste your ThePornDB token">
+    </label>
+    <p class="small">Free: sign up at theporndb.net, then open your profile → API Tokens and create one.</p>
+    <label class="tog"><input type="checkbox" id="sSafe"> Safe mode: blur pictures until I point at them</label>
+    <div id="proSettings" class="prosettings"></div>
+    <p class="err" id="setErr" hidden></p>
+    <button class="btn" type="submit">Save and load scenes</button>
+  </form>
+</div>
+
+<div class="modal lb" id="lightbox" role="dialog" aria-modal="true" aria-label="Picture" hidden>
+  <button class="x" data-close aria-label="Close">✕</button>
+  <button class="lbnav prev" id="lbPrev" aria-label="Previous picture">‹</button>
+  <img id="lbImg" alt="">
+  <button class="lbnav next" id="lbNext" aria-label="Next picture">›</button>
+  <p id="lbCount"></p>
+</div>
+
+<div class="modal" id="proModal" role="dialog" aria-modal="true" aria-labelledby="proTitle" hidden><div class="mbox probox" id="proBox"></div></div>
+
+<div class="modal" id="listModal" role="dialog" aria-modal="true" aria-label="Lists" hidden><div class="mbox" id="listBox"></div></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/config.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
