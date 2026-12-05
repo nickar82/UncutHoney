@@ -255,7 +255,7 @@ async function loadHero() {
   const rail = $("#heroRail");
   try {
     // ThePornDB has no "trending" list: new releases from the last 3 weeks, best rated first
-    const d = await tp("/scenes", { orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 60 });
+    const d = await tp("/scenes", { orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 24 });
     const recent = list(d).filter(m => (m.date || "") >= daysAgo(21));
     heroScenes = recent.length >= 8 ? recent : list(d);
     const pick = heroScenes.filter(m => sceneImg(m, "large")).sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 8);
@@ -296,7 +296,7 @@ async function spin() {
         d = await tp(path, Object.assign({ page: 1 }, base2));
         if (lastPage(d) > 1) d = await tp(path, Object.assign({ page: 1 + rnd(Math.min(lastPage(d), 10)) }, base2));
       } else {
-        const p = { orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 30, page: 1 + rnd(src === "short" ? 10 : 60) };
+        const p = { orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 24, page: 1 + rnd(src === "short" ? 10 : 60) };
         d = await tp("/scenes", p);
         if (!list(d).length && p.page > 1) { p.page = 1; d = await tp("/scenes", p); }
       }
@@ -328,7 +328,7 @@ async function loadMood() {
   $("#moods").innerHTML = MOODS.map((m, i) => `<button class="chip" data-mood="${i}" aria-pressed="${i === mood}">${m.n}</button>`).join("");
   const row = $("#moodRow"), M = MOODS[mood]; row.innerHTML = skeletons(6);
   try {
-    const p = Object.assign({ orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 30, page: 1 + rnd(3) }, M.p || {});
+    const p = Object.assign({ orderBy: "recently_released", date: todayStr(), date_operation: "<=", per_page: 24, page: 1 + rnd(3) }, M.p || {});
     if (M.t) await tagParams(M.t, p);
     const d = await tp(M.movies ? "/movies" : "/scenes", p);
     row.innerHTML = list(d).sort(() => Math.random() - .5).slice(0, 12).map(m => card(m)).join("") || `<div class="empty">Nothing here right now.</div>`;
@@ -362,7 +362,7 @@ async function browse(reset) {
   grid.classList.toggle("tall", f.type === "movies");
   if (reset) { bPage = 1; grid.style.minHeight = grid.offsetHeight + "px"; grid.innerHTML = skeletons(12); searchPeople(f.q); }
   try {
-    const p = { page: bPage, per_page: 30, orderBy: f.s || (f.q ? "most_relevant" : "recently_released"), site: f.studio };
+    const p = { page: bPage, per_page: 24, orderBy: f.s || (f.q ? "most_relevant" : "recently_released"), site: f.studio };
     if (f.q) p.q = f.q;
     if (f.tag) await tagParams([f.tag], p);
     let lo = "", hi = "";
@@ -440,7 +440,7 @@ async function showPeople(reset) {
   note.textContent = "";
   if (reset) grid.innerHTML = skeletons(12);
   try {
-    const d = ptab === "performers" ? await tp("/performers", { letter, orderBy: "asc_name", page: pPage, per_page: 36 }) : await tp("/sites", { letter, page: pPage, per_page: 36 });
+    const d = ptab === "performers" ? await tp("/performers", { letter, orderBy: "asc_name", page: pPage, per_page: 24 }) : await tp("/sites", { letter, page: pPage, per_page: 24 });
     const html = list(d).map(ptab === "performers" ? pcard : scard).join("");
     if (reset) grid.innerHTML = html || `<div class="empty">Nobody here.</div>`; else grid.insertAdjacentHTML("beforeend", html);
     more.hidden = pPage >= lastPage(d);
@@ -703,8 +703,8 @@ async function loadRecs(m, simPr) {
   const mine = new Map((m.tags || []).map(t => [t.id, t])), perfs = new Set(pfList(m).map(p => p.id));
   const tagsArr = [...mine.values()];
   const seeds = tagsArr.length > 3 ? [tagsArr[Math.floor(tagsArr.length / 3)], tagsArr[Math.floor(tagsArr.length * 2 / 3)], tagsArr[tagsArr.length - 1]] : tagsArr;
-  const qs = seeds.map(t => tp(path, { tags: { [t.id]: t.name }, orderBy: "recently_released", per_page: 30 }));
-  if (tagsArr.length >= 2) qs.push(tp(path, { tags: Object.fromEntries(tagsArr.slice(0, 3).map(t => [t.id, t.name])), tag_and: true, per_page: 30 }));
+  const qs = seeds.map(t => tp(path, { tags: { [t.id]: t.name }, orderBy: "recently_released", per_page: 24 }));
+  if (tagsArr.length >= 2) qs.push(tp(path, { tags: Object.fromEntries(tagsArr.slice(0, 3).map(t => [t.id, t.name])), tag_and: true, per_page: 24 }));
   pfList(m).slice(0, 2).forEach(p => qs.push(p._id ? tp(path, { performer_id: p._id, orderBy: "recently_released", per_page: 20 }) : tp(`/performers/${p.id}/scenes`, { page: 1, per_page: 20 })));
   try {
     const pools = await Promise.all([simPr, ...qs.map(soft)]);
