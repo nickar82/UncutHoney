@@ -944,7 +944,7 @@ function fillAds(all) { $$(all ? "[data-ad]" : "[data-ad]:not([data-filled])").f
 /* ---------- UncutHoney Pro ---------- */
 // Built but switched off (PRO.ENABLED=false) until an adult-friendly payment company is picked.
 // Keys are checked by worker/license-proxy.js, which answers like Lemon Squeezy's License API.
-const PRO = Object.assign({ ENABLED: false, PROVIDER: "", PRICE_MONTHLY: "$1.99", PRICE_YEARLY: "$19.90", PRICE_LIFETIME: "$39.99", MONTHLY_URL: "", YEARLY_URL: "", LIFETIME_URL: "", LICENSE_API: "" }, cfg.PRO || {});
+const PRO = Object.assign({ ENABLED: false, PROVIDER: "", PRICE_MONTHLY: "$2.99", PRICE_YEARLY: "$29.90", PRICE_LIFETIME: "$49.90", MONTHLY_URL: "", YEARLY_URL: "", LIFETIME_URL: "", LICENSE_API: "" }, cfg.PRO || {});
 let lic = store.get(LKEY, null);
 function isPro() { return !!(lic && lic.ok && (lic.owner || PRO.ENABLED)); }
 async function licCall(action, params) {

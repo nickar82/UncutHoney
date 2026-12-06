@@ -58,7 +58,7 @@ empty ad slots stay hidden.
 ### Switching Pro on later (CCBill, Segpay or Verotel)
 Lemon Squeezy doesn't allow adult products, so UncutHoney gives out its own keys with
 `worker/license-proxy.js` (Cloudflare Worker + KV, steps at the top of the file):
-1. Make the plans at the payment company: Monthly $1.99, Yearly $19.90, Lifetime $39.99.
+1. Make the plans at the payment company: Monthly $2.99, Yearly $29.90, Lifetime $49.90.
 2. Deploy the worker, give the company its postback URL, and put the member's key link in the approval email.
 3. In `js/config.js`: `PRO.PROVIDER`, the three join links (`MONTHLY_URL`, `YEARLY_URL`, `LIFETIME_URL`),
    `PRO.LICENSE_API` = the worker URL, then `PRO.ENABLED: true`.

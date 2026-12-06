@@ -36,9 +36,9 @@ window.UNCUTHONEY_CONFIG = {
   PRO: {
     ENABLED: false,
     PROVIDER: "",                    // "CCBill", "Segpay" or "Verotel" (shown under the plans)
-    PRICE_MONTHLY: "$1.99",
-    PRICE_YEARLY: "$19.90",          // 10 x 1.99 = 2 months free
-    PRICE_LIFETIME: "$39.99",        // "" hides this plan
+    PRICE_MONTHLY: "$2.99",
+    PRICE_YEARLY: "$29.90",          // 10 x 2.99 = 2 months free
+    PRICE_LIFETIME: "$49.90",        // "" hides this plan
     MONTHLY_URL: "",
     YEARLY_URL: "",
     LIFETIME_URL: "",
