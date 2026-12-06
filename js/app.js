@@ -975,6 +975,10 @@ async function removePro() {
   if (lic?.instance) { try { await licCall("deactivate", { license_key: lic.key, instance_id: lic.instance }); } catch {} }
   lic = null; store.set(LKEY, null); applyPro(); renderProModal(); toast("Pro removed from this browser");
 }
+addEventListener("honey:owner", e => {
+  if (e.detail && !(lic && lic.ok && !lic.owner)) { lic = { owner: true, ok: true, plan: "Owner", checked: Date.now() }; store.set(LKEY, lic); applyPro(); }
+  else if (!e.detail && lic && lic.owner) { lic = null; store.set(LKEY, null); applyPro(); }
+});
 function applyPro() {
   const p = isPro();
   document.body.classList.toggle("is-pro", p);
