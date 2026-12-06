@@ -297,6 +297,7 @@ function spinReel(box) {
   })();
 }
 async function spin() {
+  window.honeyTrack?.("spin");
   const box = $("#spin"), src = isPro() ? spinSrc : "pop", lk = isPro() ? "" : " (Pro)";
   const reel = spinReel(box);
   const sel = `<label class="spinsrc">Pick from <select id="spinSrc"><option value="pop" ${src === "pop" ? "selected" : ""}>All scenes</option><option value="to" ${src === "to" ? "selected" : ""}>My To-watch list${lk}</option><option value="perf" ${src === "perf" ? "selected" : ""}>Performers I follow${lk}</option><option value="studio" ${src === "studio" ? "selected" : ""}>Studios I follow${lk}</option><option value="short" ${src === "short" ? "selected" : ""}>Quick ones, under 20 minutes${lk}</option></select></label>`;
@@ -1017,7 +1018,7 @@ function renderProModal(reason) {
   const pc = $("#proCheck"); if (pc) pc.onclick = async () => { pc.textContent = "Checking…"; await revalidatePro(true); renderProModal(); toast(isPro() ? "Membership is active" : "Membership not active"); };
   const pr = $("#proRemove"); if (pr) pr.onclick = () => { if (pr.dataset.sure) removePro(); else { pr.dataset.sure = 1; pr.textContent = "Click again to remove"; } };
 }
-function openPro(reason) { renderProModal(typeof reason === "string" ? reason : ""); $("#proModal").hidden = false; }
+function openPro(reason) { window.honeyTrack?.("pro_open"); renderProModal(typeof reason === "string" ? reason : ""); $("#proModal").hidden = false; }
 document.addEventListener("click", e => { if (e.target.closest("[data-open-pro]")) { e.preventDefault(); openPro(); } });
 
 /* ==========================================================
