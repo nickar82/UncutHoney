@@ -11,7 +11,6 @@ const store = {
 const base = window.UNCUTHONEY_CONFIG || {};
 const cfg = Object.assign({ TPDB_KEY: "", API: "https://api.theporndb.net", SITE_HOST: "uncuthoney.com", AGE_DAYS: 30 }, base);
 const saved = store.get(SKEY, {});
-if (saved.TPDB_KEY) cfg.TPDB_KEY = saved.TPDB_KEY;
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -204,7 +203,7 @@ function scard(s) {
 }
 function ageFrom(b) { if (!b) return 0; const d = new Date(b); if (isNaN(d)) return 0; const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a > 0 && a < 110 ? a : 0; }
 const skeletons = n => Array.from({ length: n }, () => `<div><div class="skel"></div></div>`).join("");
-const errBox = e => `<div class="empty">${e && (e.status === 401 || e.status === 403) ? "ThePornDB didn't accept your API token. Open Settings (⚙) and check it." : e && e.status === 429 ? "Too many requests to ThePornDB right now. Wait a minute and try again." : e && e.status === 404 ? "Not found on ThePornDB." : "Couldn't load. Check your internet connection and try again."}</div>`;
+const errBox = e => `<div class="empty">${e && (e.status === 401 || e.status === 403) ? "ThePornDB didn't accept your API token. Please try again later." : e && e.status === 429 ? "Too many requests to ThePornDB right now. Wait a minute and try again." : e && e.status === 404 ? "Not found on ThePornDB." : "Couldn't load. Check your internet connection and try again."}</div>`;
 
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]");
@@ -262,7 +261,7 @@ async function loadHero() {
     pick.forEach(remember);
     rail.innerHTML = pick.map((m, i) => { const pf = pfList(m); return `<a class="slide" href="#scene/${esc(m.id)}"><img src="${esc(sceneImg(m, "large"))}" alt="" ${i ? 'loading="lazy"' : ""}><div class="in solo"><div><div class="rank">#${i + 1} trending now</div><h1>${esc(m.title)}</h1><div class="facts">${[m.date ? shortDate(m.date) : "", dur(m.duration), m.site?.name].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</div>${pf.length ? `<div class="hpf">${pf.slice(0, 4).map(p => `<span>${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ""}${esc(p.n)}</span>`).join("")}</div>` : ""}</div></div></a>`; }).join("") || `<div class="slide"><div class="in solo"><div><h1>UncutHoney</h1><p>No new scenes found.</p></div></div></div>`;
     if (ptab === "performers" && !letter) showPeople(true);
-  } catch (e) { rail.innerHTML = `<div class="slide"><div class="in solo"><div><h1>UncutHoney</h1><p>${e.status === 401 || e.status === 403 ? "Add your ThePornDB token in Settings to load scenes." : "Couldn't load trending scenes."}</p></div></div></div>`; }
+  } catch (e) { rail.innerHTML = `<div class="slide"><div class="in solo"><div><h1>UncutHoney</h1><p>${e.status === 401 || e.status === 403 ? "Couldn't load scenes right now. Please try again later." : "Couldn't load trending scenes."}</p></div></div></div>`; }
   const step = d => { const w = rail.clientWidth, i = Math.round(rail.scrollLeft / w), n = rail.children.length; rail.scrollTo({ left: ((i + d + n) % n) * w, behavior: "smooth" }); };
   $("#heroPrev").onclick = () => step(-1);
   $("#heroNext").onclick = () => step(1);
@@ -885,7 +884,7 @@ document.addEventListener("click", e => {
   if (g) { e.preventDefault(); $("#fTag").value = g.dataset.tagGo; $("#q").value = ""; $("#fStudio").value = ""; fDecade.value = ""; fDecade.onchange(); go("browse"); }
   if (e.target.closest("[data-close]") || e.target.classList.contains("modal")) closeModals();
 });
-function closeModals() { $$(".modal").forEach(m => { if (m.id !== "settingsModal" || cfg.TPDB_KEY) m.hidden = true; }); }
+function closeModals() { $$(".modal").forEach(m => { m.hidden = true; }); }
 
 /* ---------- picture lightbox ---------- */
 let lbList = [], lbI = 0;
@@ -1341,24 +1340,14 @@ function renderProSettings() {
 })();
 
 /* ---------- settings ---------- */
-function saveSettings() { saved.TPDB_KEY = cfg.TPDB_KEY === base.TPDB_KEY ? "" : cfg.TPDB_KEY; store.set(SKEY, saved); }
-function openSettings(first) {
-  $("#sKey").value = cfg.TPDB_KEY; $("#sSafe").checked = !!saved.safe;
-  $("#setIntro").textContent = first ? "Welcome! UncutHoney needs a free ThePornDB API token to load scenes. Paste it below once; it is saved in this browser." : "Your token is saved in this browser only.";
-  $(".x", $("#settingsModal")).hidden = !!first;
-  $("#setErr").hidden = true; $("#settingsModal").hidden = false; $("#sKey").focus();
+function openSettings() {
+  $("#sSafe").checked = !!saved.safe;
+  $("#setErr").hidden = true; $("#settingsModal").hidden = false;
   renderProSettings();
 }
 $("#openSettings").onclick = () => openSettings(false);
 $("#sSafe").onchange = e => { saved.safe = e.target.checked; store.set(SKEY, saved); applySafe(); };
-$("#settingsForm").onsubmit = async e => {
-  e.preventDefault();
-  const old = cfg.TPDB_KEY;
-  cfg.TPDB_KEY = $("#sKey").value.trim();
-  try { cache.clear(); await fetchJSON(cfg.API.replace(/\/$/, "") + "/sites?per_page=1"); }
-  catch (err) { $("#setErr").textContent = err.status === 401 || err.status === 403 ? "ThePornDB didn't accept that token. Copy it again from your ThePornDB profile." : "Couldn't reach ThePornDB. Check your connection."; $("#setErr").hidden = false; cfg.TPDB_KEY = old; return; }
-  saveSettings(); $("#settingsModal").hidden = true; toast("Settings saved"); start();
-};
+$("#settingsForm").onsubmit = e => { e.preventDefault(); $("#settingsModal").hidden = true; };
 
 /* ---------- routing ---------- */
 let homeScroll = 0, pendingScroll = null;
@@ -1394,11 +1383,9 @@ async function start() {
   if (!ageOk()) return; // nothing loads before the 18+ screen is answered
   enter();
   applyPro(); revalidatePro(); fillAds();
-  if (!cfg.TPDB_KEY) { openSettings(true); return; }
   showTagChips(); renderAdv();
   loadHero(); spin(); loadMood(); browse(true); showPeople(true);
   if (!started) { started = true; route(); }
-  tp("/sites", { per_page: 1 }).catch(e => { if (e.status === 401 || e.status === 403) openSettings(true); });
 }
 counts();
 start();

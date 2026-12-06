@@ -155,15 +155,11 @@
   <form class="mbox setbox" id="settingsForm">
     <button type="button" class="x" data-close aria-label="Close">✕</button>
     <h2 id="setTitle">Settings</h2>
-    <p class="mut" id="setIntro">UncutHoney needs a free ThePornDB API token to load scenes.</p>
-    <label>ThePornDB API token
-      <input id="sKey" type="password" autocomplete="off" required placeholder="Paste your ThePornDB token">
-    </label>
-    <p class="small">Free: sign up at theporndb.net, then open your profile → API Tokens and create one.</p>
+    <p class="mut" id="setIntro">Choose how UncutHoney works for you.</p>
     <label class="tog"><input type="checkbox" id="sSafe"> Safe mode: blur pictures until I point at them</label>
     <div id="proSettings" class="prosettings"></div>
     <p class="err" id="setErr" hidden></p>
-    <button class="btn" type="submit">Save and load scenes</button>
+    <button class="btn" type="submit">Close</button>
   </form>
 </div>
 
@@ -182,7 +178,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/config.js?v=7"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/app.js?v=8"></script>
 <script src="js/account.js?v=2"></script>
 </body>
 </html>
